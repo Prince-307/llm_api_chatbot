@@ -30,7 +30,6 @@ def home():
     return "LLM Chatbot Backend Running!"
 
 
-# Original single-turn chat endpoint preserved
 @app.route("/chat/simple", methods=["POST"])
 def chat_simple():
 
