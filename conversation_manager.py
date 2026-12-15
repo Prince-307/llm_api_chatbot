@@ -3,6 +3,9 @@ import uuid
 # Store all conversations
 conversations = {}
 
+# Maximum messages sent to the LLM
+MAX_HISTORY_MESSAGES = 10
+
 
 def create_conversation():
 
@@ -37,3 +40,10 @@ def clear_conversation(conversation_id):
 
 def get_all_conversation_ids():
     return list(conversations.keys())
+
+
+def get_recent_history(conversation_id):
+
+    history = get_history(conversation_id)
+
+    return history[-MAX_HISTORY_MESSAGES:]

@@ -4,8 +4,10 @@ from conversation_manager import (
     create_conversation,
     add_message,
     get_history,
-    clear_conversation,
-    get_all_conversation_ids
+    get_recent_history,
+    get_all_conversation_ids,
+    clear_conversation
+
 )
 
 
@@ -120,7 +122,7 @@ def chat():
                 "role": "system",
                 "content": SYSTEM_PROMPT
             }
-        ] + get_history(conversation_id)
+        ] + get_recent_history(conversation_id)
 
         # Generate AI response
         ai_response = generate_response(messages)
