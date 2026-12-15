@@ -1,3 +1,4 @@
+
 from flask import Flask, request, jsonify
 from llm_service import generate_response
 from conversation_manager import (
@@ -7,7 +8,6 @@ from conversation_manager import (
     get_recent_history,
     get_all_conversation_ids,
     clear_conversation
-
 )
 
 
@@ -85,49 +85,58 @@ def new_conversation():
 @app.route("/chat", methods=["POST"])
 def chat():
 
+    data = request.get_json(silent=True) or {}
+
+    user_message = data.get("message")
+    conversation_id = data.get("conversation_id")
+
+    # Validate message
+    if not isinstance(user_message, str) or not user_message.strip():
+
+        return jsonify({
+            "error": "Please provide a valid message."
+        }), 400
+
+    # Validate conversation ID
+    if not isinstance(conversation_id, str) or not conversation_id.strip():
+
+        return jsonify({
+            "error": "Conversation ID is required."
+        }), 400
+
+    if conversation_id not in get_all_conversation_ids():
+
+        return jsonify({
+            "error": "Conversation not found."
+        }), 404
+
+    # Prepare messages without modifying stored history
+    user_message = user_message.strip()
+
+    messages = [
+        {
+            "role": "system",
+            "content": SYSTEM_PROMPT
+        }
+    ] + get_recent_history(conversation_id) + [
+        {
+            "role": "user",
+            "content": user_message
+        }
+    ]
+
     try:
-
-        data = request.get_json(silent=True) or {}
-
-        user_message = data.get("message")
-        conversation_id = data.get("conversation_id")
-
-        if not isinstance(user_message, str) or not user_message.strip():
-            return jsonify({
-                "error": "Valid message is required"
-            }), 400
-
-        if not conversation_id:
-            return jsonify({
-                "error": "Conversation ID is required"
-            }), 400
-
-        history = get_history(conversation_id)
-
-        if conversation_id not in get_all_conversation_ids():
-            return jsonify({
-                "error": "Conversation not found"
-            }), 404
-
-        # Add user message
-        add_message(
-            conversation_id,
-            "user",
-            user_message.strip()
-        )
-
-        # Prepare complete conversation
-        messages = [
-            {
-                "role": "system",
-                "content": SYSTEM_PROMPT
-            }
-        ] + get_recent_history(conversation_id)
 
         # Generate AI response
         ai_response = generate_response(messages)
 
-        # Save AI response
+        # Save messages only after successful API response
+        add_message(
+            conversation_id,
+            "user",
+            user_message
+        )
+
         add_message(
             conversation_id,
             "assistant",
@@ -136,12 +145,20 @@ def chat():
 
         return jsonify({
             "conversation_id": conversation_id,
-            "response": ai_response,
-            "history": get_history(conversation_id)
-        })
+            "response": ai_response
+        }), 200
+
+    except RuntimeError as e:
+
+        app.logger.warning("LLM request failed: %s", e)
+
+        return jsonify({
+            "error": str(e)
+        }), 503
 
     except Exception:
-        app.logger.exception("Chat request failed")
+
+        app.logger.exception("Unexpected chatbot error")
 
         return jsonify({
             "error": "Something went wrong. Please try again."
